@@ -193,9 +193,41 @@
     const flagSpontaneousEl = document.getElementById('flagSpontaneous');
     const flagSponsoredEl = document.getElementById('flagSponsored');
 
+    async function loadFromKV() {
+      try {
+        const res = await fetch('/api/data', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          entriesByDate = data.entriesByDate || {};
+          notesByMonth = data.notesByMonth || {};
+          localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(entriesByDate));
+          localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(notesByMonth));
+        }
+      } catch (err) {
+        console.error('Erreur chargement KV:', err);
+      }
+    }
+
+    async function saveToKV() {
+      try {
+        const res = await fetch('/api/data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entriesByDate, notesByMonth })
+        });
+        if (!res.ok) {
+          throw new Error('Réponse API invalide');
+        }
+      } catch (err) {
+        console.error('Erreur sauvegarde KV:', err);
+      }
+    }
+
     function saveAll() {
       localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(entriesByDate));
       localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(notesByMonth));
+      saveToKV();
     }
 
     function getTagThemeClass(network) {
@@ -519,7 +551,11 @@
       if (e.target === modalBackdrop) closeDayModal();
     };
 
-    renderMonth();
+    (async function init() {
+      renderMonth();
+      await loadFromKV();
+      renderMonth();
+    })();
   </script>
 </body>
 </html>
